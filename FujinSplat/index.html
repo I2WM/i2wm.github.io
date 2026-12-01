@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <style>html{background:#0b0b09}</style>
+  <script>try{var q=location.search;if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!/[?&](capture|nointro)\b/.test(q)&&(/[?&]intro\b/.test(q)||!(location.hash||sessionStorage.getItem("fujinsplat-intro"))))document.documentElement.classList.add("intro")}catch(e){}</script>
+  <title>FujinSplat: Seeing Through Smoke with RAW-Domain Novel-View Synthesis</title>
+  <meta name="description" content="Indoor smoke is lit by the room. In linear RAW, it can be removed by rescaling the recorded signal. FujinSplat removes smoke from each RAW view with an ISP-style operator and fuses the corrected views with 3D Gaussian splatting.">
+  <meta property="og:title" content="FujinSplat: Seeing Through Smoke with RAW-Domain Novel-View Synthesis">
+  <meta property="og:description" content="Indoor smoke is lit by the room. In linear RAW, it can be removed by rescaling the recorded signal.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://i2wm.github.io/FujinSplat/">
+  <meta property="og:image" content="https://i2wm.github.io/FujinSplat/static/images/video_poster.jpg">
+  <meta name="twitter:image" content="https://i2wm.github.io/FujinSplat/static/images/video_poster.jpg">
+  <link rel="canonical" href="https://i2wm.github.io/FujinSplat/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="static/images/favicon.png">
+  <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png">
+  <link rel="preload" as="image" href="static/images/fujin_hero.webp" type="image/webp" fetchpriority="high">
+  <link rel="stylesheet" href="static/css/style.css?v=20261201i">
+</head>
+<body>
+
+<a class="skip-link" href="#video">Skip to the video</a>
+
+<header class="site-header" id="site-header">
+  <div class="header-progress" aria-hidden="true"></div>
+  <div class="header-inner">
+    <a class="brand" href="#top" aria-label="FujinSplat, back to the top"><span class="brand-main">I2WM</span><span class="brand-rule" aria-hidden="true"></span><span class="brand-sub">RESEARCH</span></a>
+    <nav class="nav" id="site-nav" aria-label="Sections">
+      <a href="#work">Fly-throughs</a>
+      <a href="#findings">Findings</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#paper">Paper</a>
+      <a class="nav-gh" href="https://github.com/I2WM/FujinSplat">GitHub<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open the menu">
+      <svg class="i-open" viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="i-close" viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</header>
+
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <div class="hero-art" aria-hidden="true"><picture><source srcset="static/images/fujin_hero.webp" type="image/webp"><img src="static/images/fujin_hero.png" alt="" width="1672" height="941" fetchpriority="high"></picture></div>
+  <div class="hero-shade" aria-hidden="true"></div>
+  <canvas class="hero-smoke" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <h1 id="hero-title">FujinSplat<span class="sr-only">:</span></h1>
+      <p class="hero-subtitle">Seeing Through Smoke with<br>RAW-Domain Novel-View Synthesis</p>
+      <div class="hero-actions">
+        <a class="button" href="https://arxiv.org/abs/2609.06017">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M6 3h8.5L19 7.5V21H6zM14 3v5h5M9 12.5h7M9 16h7"/></svg>Paper<svg class="button-end" viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
+        <a class="button" href="https://github.com/I2WM/FujinSplat">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Code<svg class="button-end" viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
+      </div>
+      <div class="hero-credits">
+        <p class="author-line"><span><a href="https://github.com/ppg94">Gengjia Chang</a><sup>1</sup></span><span><a href="https://cuiziteng.github.io/">Ziteng Cui</a><sup>2</sup></span><span><a href="https://shuhongll.github.io/">Shuhong Liu</a><sup>2</sup></span></p>
+        <p class="institution-line"><span><sup>1</sup>Hefei University of Technology</span><span><sup>2</sup>The University of Tokyo</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="hero-bottom">
+    <a class="scroll-cue" href="#video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M12 4v16M6 14l6 6 6-6"/></svg><span>Scroll</span></a>
+  </div>
+</section>
+
+<main>
+
+  <section class="film-sec" id="video" aria-label="The FujinSplat video">
+    <div class="film-stage" data-film>
+      <video class="film-video" width="1280" height="720" muted playsinline preload="none" poster="static/images/video_cover.jpg" data-src="static/videos/fujinsplat_video_720p.mp4" aria-label="The FujinSplat video, narrated, with subtitles">
+        <a href="static/videos/fujinsplat_video_720p.mp4">Open the FujinSplat video</a>
+      </video>
+      <button class="film-cover-play" type="button" data-play aria-label="Play the FujinSplat video, 8 minutes 35 seconds, narrated">
+        <span class="film-cover-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5 19.5 12 7 19.5z"/></svg><span>Play video</span><span class="film-len">8:35 · narrated</span></span>
+      </button>
+      <button class="film-sound" type="button" data-sound hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></svg><span>Sound on</span></button>
+    </div>
+    <p class="film-note"><span class="film-music">Music: &lsquo;Snowfall&rsquo; and &lsquo;Chasing Daylight&rsquo; by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="static/videos/fujinsplat_video.mp4" download>Video file in 1080p</a></p>
+    <p class="film-error" role="status" hidden>The video could not load. <a href="static/videos/fujinsplat_video_720p.mp4">Open the video directly.</a></p>
+  </section>
+
+  <section class="reveal-section section-shell" id="work" aria-labelledby="work-title">
+    <div class="section-kicker reveal"><span>01</span><span>Fly-throughs</span></div>
+    <div class="reveal-intro reveal"><h2 id="work-title">Novel views<br><em>through indoor smoke.</em></h2></div>
+    <div class="showcase-wrap reveal" data-showcase>
+      <div class="showcase">
+        <div class="showcase-col">
+          <p class="showcase-column-title">Futaba · Koharu</p>
+          <div class="showcase-grid framed" role="img" aria-label="Fly-throughs of Futaba and Koharu: 3DGS on the hazy views in the top row, FujinSplat in the bottom row">
+            <video class="showcase-mosaic" muted playsinline loop preload="none" width="892" height="588" poster="static/videos/work/mosaic_poster.jpg" data-src="static/videos/work/mosaic.mp4" tabindex="-1" aria-hidden="true"></video>
+            <span class="showcase-cell" style="top:3%;left:1.5%">3DGS · Futaba</span>
+            <span class="showcase-cell" style="top:3%;left:51.5%">3DGS · Koharu</span>
+            <span class="showcase-cell" style="top:53%;left:1.5%">FujinSplat · Futaba</span>
+            <span class="showcase-cell" style="top:53%;left:51.5%">FujinSplat · Koharu</span>
+          </div>
+        </div>
+        <div class="showcase-col">
+          <p class="showcase-column-title">Midori</p>
+          <div class="showcase-main is-compare framed" style="aspect-ratio:450/296">
+            <img class="showcase-poster" src="static/videos/work/reveal_Midori_poster.jpg" alt="" draggable="false">
+            <video class="showcase-decoder" muted playsinline loop preload="none" data-src="static/videos/work/reveal_Midori.mp4" tabindex="-1" aria-hidden="true"></video>
+            <canvas class="showcase-canvas" width="450" height="296" role="img" aria-label="Midori: 3DGS on the hazy views and FujinSplat along the same camera path"></canvas>
+            <span class="comparison-label comparison-label-left">3DGS</span>
+            <span class="comparison-label comparison-label-right">FujinSplat</span>
+            <div class="comparison-divider"><button class="comparison-handle" type="button" role="slider" aria-label="3DGS reveal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-orientation="horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg></button></div>
+          </div>
+        </div>
+      </div>
+      <div class="comparison-video-controls">
+        <div class="comparison-video-actions"><button type="button" class="play-toggle" data-toggle disabled aria-label="Play the videos"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8 19 12 7 19.2z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span>Play</span></button><div class="loop-line" aria-hidden="true"><span></span></div></div>
+        <p class="comparison-video-status" role="status" hidden></p>
+      </div>
+      <p class="media-caption">3DGS: Gaussian splatting on the hazy RAW views, without smoke removal.</p>
+    </div>
+  </section>
+
+  <section class="research-abstract section-shell" id="abstract" aria-labelledby="abstract-title">
+    <div class="research-abstract-inner">
+      <h2 id="abstract-title">Abstract</h2>
+      <p class="abstract-text">Novel&#8209;view synthesis through smoke must reconstruct a scene from input views in which the smoke attenuates the scene radiance and adds light scattered toward the camera. Existing dehazing and medium&#8209;aware reconstruction methods model this scattered light as a uniform airlight and attribute the spatial variation of the haze to scene depth. We analyze real indoor smoke in linear RAW domain, where pixel values are proportional to the incident light, and find that this assumption does not hold. The transmission is nearly uniform within each view, and the spatial variation of the smoke instead comes from the scattered light, which follows local light sources in both distribution and color. Its share of the recorded light is set by how brightly the smoke is lit relative to the scene. In linear RAW, this structure allows the smoke to be removed by <strong>rescaling the recorded signal rather than by synthesizing content</strong>. We therefore propose <strong>FujinSplat</strong>, a RAW&#8209;domain Gaussian splatting framework for novel&#8209;view synthesis through indoor smoke. For each view, a network predicts a low&#8209;resolution gain field that removes the scattered light and a single transmission that restores the attenuated detail. The corrected views remain physically valid linear images, and Gaussian splatting fuses them while averaging out the sensor noise that the detail restoration amplifies. The network is trained exclusively on a simulated dataset that reproduces these lighting effects. On real&#8209;world RealX3D dataset, FujinSplat achieves a novel&#8209;view PSNR of <strong>18.88&nbsp;dB</strong> and outperforms the strongest non&#8209;generative baseline by <strong>2.80&nbsp;dB</strong>.</p>
+      <button class="abstract-more" type="button" aria-expanded="false">Read the whole abstract</button>
+    </div>
+  </section>
+
+  <section class="findings-section section-shell" id="findings" aria-labelledby="findings-title">
+    <div class="section-kicker reveal"><span>02</span><span>Findings</span></div>
+    <div class="reveal-intro reveal"><h2 id="findings-title">Smoke is lit<br><em>by the room.</em></h2></div>
+    <div class="findings">
+      <article class="finding reveal">
+        <figure class="finding-figure framed" data-chart="residual">
+          <canvas role="img" aria-label="The residual between the hazy and clean capture of every pixel of one view of Futaba, as points in camera RGB, turning slowly: from every side the points lie on one line through the origin. Drag to turn it."></canvas>
+          <span class="media-tag media-tag-top">Hazy minus clean, every pixel of one view</span>
+        </figure>
+        <p class="finding-num"><span class="finding-idx">I</span>98.7%</p>
+        <h3>One transmission, a veil of one color</h3>
+        <p>In linear RAW, one transmission per view and a spatially varying veil fit every view better than one airlight with a free transmission map, and the residual between the smoke and clean captures concentrates 98.7% of its energy along a single color direction.</p>
+      </article>
+      <article class="finding reveal">
+        <figure class="finding-figure finding-veil framed" data-veil tabindex="0" role="button" aria-pressed="false" aria-label="Show or hide the veil measured in this view: hazy minus the attenuated clean capture, laid over the clean capture as a glow that gathers around the ceiling lights">
+          <img class="veil-base" src="static/images/findings/veil_clean.jpg" alt="" loading="lazy">
+          <svg class="veil-glow" viewBox="0 0 902 594" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <filter id="veil-reveal" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.3 0.4 0.3 0 0" result="lum"/>
+              <feComponentTransfer in="lum" result="mask"><feFuncA type="linear" slope="4.167" intercept="-4.375"/></feComponentTransfer>
+              <feComposite in="SourceGraphic" in2="mask" operator="in"/>
+            </filter>
+            <image href="static/images/findings/veil_glow.jpg" width="902" height="594" filter="url(#veil-reveal)"/>
+          </svg>
+          <span class="media-tag">Clean capture</span>
+        </figure>
+        <p class="finding-num"><span class="finding-idx">II</span>78%</p>
+        <h3>The veil follows the light sources</h3>
+        <p>The light on the smoke accounts for 78% of the spatial variation of the veil, and the veil takes the color of the light sources.</p>
+      </article>
+      <article class="finding reveal">
+        <figure class="finding-figure framed" data-chart="ratio">
+          <svg viewBox="0 0 360 240" role="img" aria-label="Share of light to remove in the 168 views and the eight room medians, against the light ratio, Spearman correlation 0.90 across the rooms, and against the optical thickness of the smoke, 0.19"></svg>
+          <div class="ratio-toggle" role="group" aria-label="Horizontal axis"><button type="button" data-axis="lr" aria-pressed="true">Light ratio</button><button type="button" data-axis="tau" aria-pressed="false">Optical thickness</button></div>
+        </figure>
+        <p class="finding-num"><span class="finding-idx">III</span>0.90</p>
+        <h3>The light ratio sets the amount</h3>
+        <p>The share of light to remove follows the light ratio, how brightly the smoke is lit relative to the scene: the Spearman correlation across the eight rooms is 0.90, against 0.19 for the optical thickness of the smoke.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="method-section section-shell" id="method" aria-labelledby="method-title">
+    <div class="section-kicker reveal"><span>03</span><span>Method</span></div>
+    <div class="reveal-intro reveal"><h2 id="method-title">Rescaling<br><em>what the camera recorded.</em></h2></div>
+    <figure class="research-figure reveal">
+      <button class="figure-button" type="button" data-enlarge="static/figures/overview.jpg" data-title="FujinSplat overview" aria-label="Enlarge the overview figure">
+        <img src="static/figures/overview.jpg" alt="Overview of FujinSplat: light-aware smoke synthesis, smoke removal in linear RAW, and reconstruction with 3D Gaussian splatting" loading="lazy" width="2200" height="700">
+        <span class="expand-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span>
+      </button>
+    </figure>
+    <div class="walk" data-walk style="--steps:7">
+      <div class="walk-pin">
+        <div class="walk-stage framed" aria-hidden="true">
+          <div class="walk-layer is-on" data-layer="0"><img data-src="static/images/method/sim_clean.jpg" alt="" decoding="async"><span class="walk-tag">Simulation · a clean image from MIT-Adobe FiveK, light sources ringed</span></div>
+          <div class="walk-layer" data-layer="1"><img data-src="static/images/method/sim_hazy.jpg" alt="" decoding="async"><span class="walk-tag">Simulation · the hazy image, as camera RAW</span></div>
+          <div class="walk-layer" data-layer="2"><img data-src="static/images/method/hazy.jpg" alt="" decoding="async"><span class="walk-tag">Shirohana · a real hazy view, linear RAW</span></div>
+          <div class="walk-layer" data-layer="3"><img data-src="static/images/method/gain.png" alt="" decoding="async"><span class="walk-tag">Share of light removed per block</span></div>
+          <div class="walk-layer" data-layer="4"><img data-src="static/images/method/base.jpg" alt="" decoding="async"><span class="walk-tag">Veil removed, detail still attenuated</span></div>
+          <div class="walk-layer" data-layer="5"><img data-src="static/images/method/final.jpg" alt="" decoding="async"><span class="walk-tag">Detail restored</span></div>
+          <div class="walk-layer" data-layer="6"><video muted playsinline loop preload="none" poster="static/videos/method/shirohana_fujinsplat_poster.jpg" data-src="static/videos/method/shirohana_fujinsplat.mp4"></video><span class="walk-tag">3D Gaussian splatting · fly-through</span></div>
+        </div>
+        <div class="walk-panel">
+          <div class="walk-map" aria-hidden="true"><div class="walk-map-inner">
+            <img class="map-base" src="static/figures/overview.jpg" alt="" width="2200" height="700" loading="lazy">
+            <img class="map-sharp" src="static/figures/overview.jpg" alt="" loading="lazy">
+            <img class="map-sharp" src="static/figures/overview.jpg" alt="" loading="lazy">
+            <span class="walk-box"></span><span class="walk-box"></span>
+          </div></div>
+          <ol class="walk-list">
+          <li class="walk-group" aria-hidden="true">Simulation</li>
+          <li class="walk-item" data-step="0">
+            <button class="walk-head" type="button"><span class="walk-n">01</span><span class="walk-t">Training pairs are simulated</span></button>
+            <div class="walk-body"><div><p>Paired real captures of indoor smoke are scarce, so the training pairs are simulated over clean images. The light on the smoke rises around the light sources of each image, broadly around windows and narrowly around lamps.</p></div></div>
+            <img class="walk-inline" src="static/images/method/sim_clean.jpg" alt="A clean image from MIT-Adobe FiveK with its light sources ringed" loading="lazy">
+          </li>
+          <li class="walk-item" data-step="1">
+            <button class="walk-head" type="button"><span class="walk-n">02</span><span class="walk-t">Rendered as camera RAW</span></button>
+            <div class="walk-body"><div><p>The veil is composed in linear light, its level tied to the light of the scene, and every pair is rendered as camera RAW. The statistics that drive the simulator come from the other rooms, so the room under evaluation never enters training.</p></div></div>
+            <img class="walk-inline" src="static/images/method/sim_hazy.jpg" alt="The simulated hazy image" loading="lazy">
+          </li>
+          <li class="walk-group" aria-hidden="true">Smoke removal</li>
+          <li class="walk-item" data-step="2">
+            <button class="walk-head" type="button"><span class="walk-n">03</span><span class="walk-t">A real hazy view</span></button>
+            <div class="walk-body"><div><p>On a real capture the smoke attenuates the scene and adds a veil. In linear RAW the two add.</p></div></div>
+            <img class="walk-inline" src="static/images/method/hazy.jpg" alt="A real hazy training view of Shirohana" loading="lazy">
+          </li>
+          <li class="walk-item" data-step="3">
+            <button class="walk-head" type="button"><span class="walk-n">04</span><span class="walk-t">One gain per 8&times;8-pixel block</span></button>
+            <div class="walk-body"><div><p>The view is split into a smooth base, the means of 8&times;8-pixel blocks, and the remaining detail. The network predicts a gain for every block and color channel, and one transmission for the whole view. Lighter blocks lose a larger share; saturated window panes stay as recorded.</p></div></div>
+            <img class="walk-inline" src="static/images/method/gain.png" alt="The share of light removed in every 8 by 8 pixel block" loading="lazy">
+          </li>
+          <li class="walk-item" data-step="4">
+            <button class="walk-head" type="button"><span class="walk-n">05</span><span class="walk-t">The base gain removes the veil</span></button>
+            <div class="walk-body"><div><p>Multiplying the base by its gains removes the veil. The output contains only what the camera recorded.</p></div></div>
+            <img class="walk-inline" src="static/images/method/base.jpg" alt="The view after the base gain" loading="lazy">
+          </li>
+          <li class="walk-item" data-step="5">
+            <button class="walk-head" type="button"><span class="walk-n">06</span><span class="walk-t">The detail gain restores the detail</span></button>
+            <div class="walk-body"><div><p>The transmission t sets one gain per color channel, t<sup>&minus;&kappa;<sub>c</sub></sup>, which amplifies the attenuated detail where it exceeds the camera&rsquo;s known noise.</p></div></div>
+            <img class="walk-inline" src="static/images/method/final.jpg" alt="The corrected view" loading="lazy">
+          </li>
+          <li class="walk-group" aria-hidden="true">Reconstruction</li>
+          <li class="walk-item" data-step="6">
+            <button class="walk-head" type="button"><span class="walk-n">07</span><span class="walk-t">Fused by 3D Gaussian splatting</span></button>
+            <div class="walk-body"><div><p>3D Gaussian splatting fuses the corrected views in linear RAW, and averaging across views suppresses the noise that the detail gain amplified.</p></div></div>
+            <video class="walk-inline" muted playsinline loop preload="none" poster="static/videos/method/shirohana_fujinsplat_poster.jpg" data-src="static/videos/method/shirohana_fujinsplat.mp4" aria-label="FujinSplat fly-through of Shirohana"></video>
+          </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="results-section section-shell" id="results" aria-labelledby="results-title">
+    <div class="section-kicker reveal"><span>04</span><span>Results</span></div>
+    <div class="reveal-intro reveal"><h2 id="results-title">Compared at<br><em>the same novel views.</em></h2></div>
+    <div class="views reveal" data-views>
+      <div class="comparison-tabs" role="tablist" aria-label="Room"></div>
+      <div class="views-body" id="views-panel" role="tabpanel" aria-label="Novel views of the chosen room">
+        <div class="views-main">
+          <div class="comparison-stage framed" style="aspect-ratio:451/297">
+            <img class="comparison-image comparison-after" alt="" draggable="false">
+            <img class="comparison-image comparison-before" alt="" draggable="false">
+            <span class="comparison-label comparison-label-left" data-left-label>3DGS on the hazy RAW</span>
+            <span class="comparison-label comparison-label-right">FujinSplat</span>
+            <div class="comparison-divider"><button class="comparison-handle" type="button" role="slider" aria-label="Reveal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-orientation="horizontal" aria-describedby="views-help"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg></button></div>
+          </div>
+          <div class="views-under">
+            <p class="views-label">Novel view</p>
+            <div class="view-chips" role="group" aria-label="Novel view"></div>
+            <button class="ref-thumb" type="button" data-ref aria-label="Compare FujinSplat with the clean capture"><img alt="" decoding="async" loading="lazy"><span>Clean capture</span></button>
+          </div>
+        </div>
+        <div class="views-methods">
+          <p class="views-label">Compare FujinSplat with</p>
+          <div class="method-list" role="group" aria-label="Method"></div>
+        </div>
+      </div>
+      <span id="views-help" class="sr-only">Drag to compare the chosen method with FujinSplat at the same novel view. Use the arrow keys for fine control.</span>
+    </div>
+    <div class="results-grid">
+    <figure class="results-chart reveal">
+      <figcaption><strong>Average novel-view PSNR on RealX3D</strong><span>dB, higher is better · Table 1 of the paper</span></figcaption>
+      <svg id="psnr-chart" role="img"></svg>
+    </figure>
+    <details class="results-table" open>
+      <summary>All metrics from Table 1</summary>
+      <div class="results-table-scroll">
+        <table id="table-main">
+          <thead><tr><th scope="col">Method</th><th scope="col">Family</th><th scope="col">PSNR&thinsp;&uarr;</th><th scope="col">SSIM&thinsp;&uarr;</th><th scope="col">LPIPS&thinsp;&darr;</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+    <details class="results-table results-table-hybrid" open>
+      <summary>Table 2: hybrid pipelines with generative priors, on seven of the eight rooms</summary>
+      <div class="results-hybrid">
+      <p class="results-note">Three of the four pipelines reach a higher PSNR than FujinSplat, GenSmoke-GS by 2.07&nbsp;dB. All three pass every training view through a commercial image model. FujinSplat generates no content. Its SSIM of 0.755 matches the best pipeline, at 0.754, and its LPIPS of 0.273 is the lowest.</p>
+      <div class="results-table-scroll">
+        <table id="table-hybrid">
+          <thead><tr><th scope="col">Method</th><th scope="col">Generative prior</th><th scope="col">PSNR&thinsp;&uarr;</th><th scope="col">SSIM&thinsp;&uarr;</th><th scope="col">LPIPS&thinsp;&darr;</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      </div>
+    </details>
+    </div>
+  </section>
+
+  <section class="publication-section section-shell" id="paper" aria-labelledby="publication-title">
+    <div class="section-kicker reveal"><span>05</span><span>Paper and code</span></div>
+    <div class="publication-grid">
+      <div>
+        <h2 id="publication-title">Paper and code.</h2>
+        <p class="paper-title">FujinSplat: Seeing Through Smoke with<br class="desktop-break"> RAW-Domain Novel-View Synthesis</p>
+        <p class="publication-authors">Gengjia Chang<sup>1</sup>, Ziteng Cui<sup>2</sup>, Shuhong Liu<sup>2</sup></p>
+        <p class="publication-affiliations"><span><sup>1</sup> Hefei University of Technology</span><span><sup>2</sup> The University of Tokyo</span></p>
+        <p class="release-note">The code is released now; the simulator, the simulated pairs and the trained weights will follow.</p>
+      </div>
+      <div class="publication-links">
+        <a href="https://arxiv.org/abs/2609.06017"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M6 3h8.5L19 7.5V21H6zM14 3v5h5M9 12.5h7M9 16h7"/></svg>Paper</span><span>arXiv · 2609.06017 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></a>
+        <button type="button" data-cite><span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M8 8h11v12H8zM5 16V4h11"/></svg>Cite this work</span><span>BibTeX <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M4 12h16M14 6l6 6-6 6"/></svg></span></button>
+        <a href="https://github.com/I2WM/FujinSplat"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Code</span><span>GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer section-shell">
+  <div class="footer-bar">
+    <a class="footer-brand" href="#top">FujinSplat</a>
+    <span>I2WM · 2026</span>
+  </div>
+  <section class="footer-acknowledgments" aria-labelledby="acknowledgments-title">
+    <h2 id="acknowledgments-title"><svg class="acknowledgments-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5 3.9 10.6a4.1 4.1 0 0 1 5.8-5.8l.3.3.3-.3a4.1 4.1 0 0 1 5.8 5.8Z"/></svg>Acknowledgments</h2>
+    <div class="acknowledgments-text">
+      <p>This work was partially supported by JST Moonshot R&amp;D Grant Number JPMJPS2011 and by the New Energy and Industrial Technology Development Organization (NEDO) under project JPNP26007.</p>
+      <p>Ziteng Cui was supported by JSPS KAKENHI Grant Number JP26K21296.</p>
+      <p>Shuhong Liu was supported by JST BOOST, Japan Grant Number JPMJBS2418.</p>
+    </div>
+  </section>
+</footer>
+
+<dialog class="modal" id="cite-modal" aria-labelledby="cite-title"><div class="modal-inner">
+  <div class="modal-topline"><span id="cite-title">Cite FujinSplat</span><button class="icon-button" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <p class="modal-description">arXiv preprint 2609.06017.</p>
+  <pre id="bib-text">@misc{chang2026fujinsplat,
+  title         = {{FujinSplat: Seeing Through Smoke with RAW-Domain Novel-View Synthesis}},
+  author        = {Chang, Gengjia and Cui, Ziteng and Liu, Shuhong},
+  year          = {2026},
+  eprint        = {2609.06017},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  doi           = {10.48550/arXiv.2609.06017}
+}</pre>
+  <button class="button copy-button" type="button" id="copy-bib"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="M8 8h11v12H8zM5 16V4h11"/></svg><span>Copy BibTeX</span></button>
+  <span class="sr-only" role="status" id="copy-status"></span>
+</div></dialog>
+
+<dialog class="modal image-modal" id="image-modal" aria-labelledby="image-title"><div class="modal-inner">
+  <div class="modal-topline"><span id="image-title"></span><button class="icon-button" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-line" d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="zoom-box"><img alt=""></div>
+</div></dialog>
+
+<script defer src="static/js/hero.js?v=20261201i"></script>
+<script defer src="static/js/film.js?v=20261201i"></script>
+<script defer src="static/js/main.js?v=20261201i"></script>
+</body>
+</html>
