@@ -1,86 +1,98 @@
-// The film plays by itself, muted (browsers allow no more), once it is on screen; "Sound on" unmutes it. It pauses when
-// it leaves the screen and resumes when it returns, unless the viewer paused it. With reduced motion or a data saver,
-// the cover's Play button starts it instead. The cover returns at the end.
+// Keep the cover local and connect to YouTube when the viewer chooses Play.
 (function () {
   "use strict";
   const stage = document.querySelector("[data-film]");
-  if (!stage) { return; }
-  const video = stage.querySelector("video");
-  const cover = stage.querySelector("[data-play]");
-  const sound = stage.querySelector("[data-sound]");
-  const error = document.querySelector(".film-error");
-  const announce = on => document.dispatchEvent(new CustomEvent("filmplaying", { detail: on }));
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const saver = Boolean(navigator.connection && navigator.connection.saveData);
-  const auto = () => !reduced.matches && !saver;
-  let viewerPaused = false, ended = false, pausing = false;
+  if (!stage || !["http:", "https:"].includes(location.protocol)) { return; }
 
-  const load = () => {
-    if (!video.getAttribute("src") || video.error) { video.preload = "auto"; video.src = video.dataset.src; }
-  };
-  const syncSound = () => { sound.hidden = !(cover.hidden && video.muted); };
-  function showCover(focus) {
-    announce(false);
-    video.controls = false;
-    video.removeAttribute("src");
-    video.load();
-    cover.hidden = false;
-    stage.classList.remove("is-auto");
-    syncSound();
-    if (focus) { cover.focus({ preventScroll: true }); }
-  }
-  function play() {
-    load();
-    error.hidden = true;
-    const p = video.play();
-    if (p && p.catch) {
-      p.catch(e => {
-        if (e.name === "AbortError") { return; }
-        if (e.name === "NotAllowedError") {
-          if (!video.muted) { video.muted = true; play(); return; }   // sound refused without a click: carry on muted
-          stage.classList.remove("is-auto");                          // playing refused (e.g. low-power mode): the Play button
-          return;
-        }
-        showCover(); error.hidden = false;
+  const cover = stage.querySelector("[data-play]");
+  const error = document.querySelector(".film-error");
+  const announce = playing => document.dispatchEvent(new CustomEvent("filmplaying", { detail: playing }));
+  let frame, player, controls, pausedOffscreen = false, visibleFraction = 1;
+
+  function loadControls() {
+    if (window.YT && window.YT.Player) { return Promise.resolve(window.YT); }
+    if (!controls) {
+      controls = new Promise((resolve, reject) => {
+        window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.addEventListener("error", reject, { once: true });
+        document.head.append(script);
       });
     }
+    return controls;
   }
 
-  cover.addEventListener("click", () => {
-    viewerPaused = false; ended = false;
-    video.muted = false;
-    play();
-    video.focus({ preventScroll: true });
-  });
-  sound.addEventListener("click", () => {
-    video.muted = false;
-    if (video.paused) { viewerPaused = false; play(); }
-    video.focus({ preventScroll: true });
-  });
-  video.addEventListener("volumechange", syncSound);
-  video.addEventListener("playing", () => { cover.hidden = true; video.controls = true; syncSound(); });
-  video.addEventListener("play", () => { viewerPaused = false; announce(true); });
-  video.addEventListener("pause", () => {
+  function showCover(failed) {
+    const focusCover = stage.contains(document.activeElement);
+    const finished = player;
+    const embedded = frame;
+    player = frame = null;
+    pausedOffscreen = false;
+    if (finished) { finished.destroy(); }
+    else if (embedded) { embedded.remove(); }
+    stage.classList.remove("is-embedded");
+    cover.hidden = false;
+    error.hidden = !failed;
     announce(false);
-    if (pausing) { pausing = false; } else if (!video.ended) { viewerPaused = true; }
-  });
-  video.addEventListener("ended", () => { ended = true; showCover(stage.contains(document.activeElement)); });
-  video.addEventListener("error", () => { if (video.getAttribute("src")) { error.hidden = false; stage.classList.remove("is-auto"); } });
-
-  if (auto()) {
-    stage.classList.add("is-auto");
-    video.muted = true; video.defaultMuted = true;
-    // Start fetching once any of it is on screen (the file begins with its index, so playing starts after the first bytes).
-    new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { load(); io.disconnect(); } }, { rootMargin: "-1px 0px -1px 0px" }).observe(stage);
+    if (focusCover) { cover.focus({ preventScroll: true }); }
   }
-  // Play when half of it is on screen; pause when it leaves, unless it plays full screen or picture in picture.
-  new IntersectionObserver(es => {
-    const e = es[es.length - 1], r = e.isIntersecting ? e.intersectionRatio : 0;
-    const inPage = !document.fullscreenElement && !document.pictureInPictureElement && !video.webkitDisplayingFullscreen;
-    if (r >= 0.5) {
-      if (auto() && !viewerPaused && !ended && video.paused) { play(); }
-    } else if (r < 0.05 && inPage && !video.paused) {
-      pausing = true; video.pause();
+
+  function updatePlayback() {
+    if (!player || typeof player.getPlayerState !== "function" || document.fullscreenElement) { return; }
+    const state = player.getPlayerState();
+    if (visibleFraction < 0.05 && state === window.YT.PlayerState.PLAYING) {
+      pausedOffscreen = true;
+      player.pauseVideo();
+    } else if (visibleFraction >= 0.5 && pausedOffscreen && state === window.YT.PlayerState.PAUSED) {
+      pausedOffscreen = false;
+      player.playVideo();
     }
-  }, { rootMargin: "-64px 0px 0px 0px", threshold: [0, 0.05, 0.5] }).observe(stage);
+  }
+
+  cover.addEventListener("click", event => {
+    if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) { return; }
+    event.preventDefault();
+    if (frame) { return; }
+
+    const embed = new URL("/embed" + new URL(cover.href).pathname, "https://www.youtube.com");
+    embed.searchParams.set("autoplay", "1");
+    embed.searchParams.set("playsinline", "1");
+    embed.searchParams.set("enablejsapi", "1");
+    embed.searchParams.set("origin", location.origin);
+    const iframe = document.createElement("iframe");
+    iframe.className = "film-video";
+    iframe.title = "The FujinSplat video, narrated, with subtitles";
+    iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.src = embed.href;
+    frame = iframe;
+    error.hidden = true;
+    cover.hidden = true;
+    stage.classList.add("is-embedded");
+    stage.append(iframe);
+    iframe.focus({ preventScroll: true });
+    loadControls().then(YT => {
+      if (frame !== iframe) { return; }
+      player = new YT.Player(iframe, {
+        events: {
+          onStateChange(event) {
+            const state = event.data;
+            if (state === YT.PlayerState.ENDED) { showCover(false); return; }
+            announce(state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING);
+            updatePlayback();
+          },
+          onError() { showCover(true); }
+        }
+      });
+    }).catch(() => announce(false));
+  });
+
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(entries => {
+      visibleFraction = entries[entries.length - 1].intersectionRatio;
+      updatePlayback();
+    }, { rootMargin: "-64px 0px 0px 0px", threshold: [0, 0.05, 0.5] }).observe(stage);
+  }
 })();
