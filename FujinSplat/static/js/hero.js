@@ -84,12 +84,12 @@ void main() {
   float edge = smoothstep(0.0, 0.055, uv.x) * (1.0 - smoothstep(0.94, 1.0, uv.x));
   float alpha = (density * 0.34 + detail * 0.12) * placement * quietLeft * faceClear * fade * edge;
   vec3 color = mix(vec3(0.35, 0.37, 0.35), vec3(0.70, 0.66, 0.56), cloud);
-  gl_FragColor = vec4(color, alpha);
+  gl_FragColor = vec4(color * alpha, alpha);
 }`;
 
   function createSmoke(canvas) {
     let gl = null;
-    try { gl = canvas.getContext("webgl", { alpha: true, depth: false, antialias: false, premultipliedAlpha: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true }); } catch (e) { gl = null; }   // no smoke on software rendering
+    try { gl = canvas.getContext("webgl", { alpha: true, depth: false, antialias: false, premultipliedAlpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true }); } catch (e) { gl = null; }   // no smoke on software rendering
     const none = { setRunning() {}, paintAt() {} };
     if (!gl) { return none; }
     let program = null, buffer = null, uRes = null, uTime = null, uMobile = null;
@@ -225,7 +225,7 @@ void main() {
   float dens = smoothstep(0.12, 0.8, cloud) * 0.72 + smoothstep(0.4, 0.76, filament) * 0.28;
   float alpha = clamp(dens * body * rows * u_amount * 1.3, 0.0, 0.88);
   vec3 col = mix(vec3(0.33, 0.34, 0.32), vec3(0.70, 0.66, 0.56), cloud);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col * alpha, alpha);
 }`;
   function runIntro() {
     const root = document.documentElement;
@@ -235,10 +235,10 @@ void main() {
     if (!FRAMES && (window.scrollY > 8 || performance.now() > 2500)) { showTitle(); return; }   // not at the top, or too late
     try { sessionStorage.setItem("fujinsplat-intro", "1"); } catch (e) { /* storage blocked: it plays again next visit */ }
     const canvas = document.createElement("canvas");
-    canvas.className = "hero-gust";
+    canvas.className = FRAMES ? "hero-gust is-frame" : "hero-gust";
     canvas.setAttribute("aria-hidden", "true");
     let gl = null, program = null;
-    try { gl = canvas.getContext("webgl", { alpha: true, depth: false, antialias: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: !FRAMES }); } catch (e) { gl = null; }
+    try { gl = canvas.getContext("webgl", { alpha: true, depth: false, antialias: false, premultipliedAlpha: true, failIfMajorPerformanceCaveat: !FRAMES }); } catch (e) { gl = null; }
     if (gl) {
       try {
         const shader = (type, src) => {
@@ -263,10 +263,10 @@ void main() {
     gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
     const U = name => gl.getUniformLocation(program, name);
     const uRes = U("u_resolution"), uTime = U("u_time"), uFront = U("u_front"), uShift = U("u_shift"), uAmount = U("u_amount");
-    hero.appendChild(canvas);
     const fit = () => {
-      const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), k = Math.min(0.6, 1100 / w, 700 / h);
-      canvas.width = Math.max(1, Math.round(w * k)); canvas.height = Math.max(1, Math.round(h * k));
+      const w = Math.max(1, hero.clientWidth), h = Math.max(1, hero.clientHeight), k = Math.min(0.6, 1100 / w, 700 / h);
+      const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     };
     // The front (hero widths from the left) comes in from past the right side fast and slows as the gust spreads; the
     // billows ride along at nine tenths of its speed; the smoke thins away over the second half. The title comes up
@@ -287,6 +287,7 @@ void main() {
     };
     fit();
     paint(0);
+    hero.appendChild(canvas);
     if (FRAMES) {
       const copy = [hero.querySelector(".hero-copy"), hero.querySelector(".hero-bottom")];
       window.__introAt = sec => {
@@ -295,37 +296,41 @@ void main() {
       };
       return;
     }
-    let done = false, raf = 0, prev = 0, time = 0, start = -1, ready = false, titled = false;
+    let done = false, raf = 0, deadline = 0, startedAt = 0, titled = false;
     const listeners = [];
     const leave = quick => {
       if (done) { return; }
       done = true;
+      clearTimeout(deadline);
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       listeners.forEach(([k, f]) => window.removeEventListener(k, f));
       showTitle();
       const drop = () => { canvas.remove(); const ext = gl.getExtension("WEBGL_lose_context"); if (ext) { ext.loseContext(); } };
       if (quick) { canvas.classList.add("is-leaving"); setTimeout(drop, 320); } else { drop(); }
     };
-    // the gust starts once the picture and the fonts are ready
+    // Clean up even when the renderer stops advancing frames.
+    deadline = setTimeout(() => leave(false), 5000);
+    canvas.addEventListener("webglcontextlost", () => leave(false), { once: true });
+    const tick = now => {
+      raf = 0;
+      if (done) { return; }
+      const sec = Math.max(0, (now - startedAt) / 1000);
+      if (sec >= DUR) { leave(false); return; }
+      try { paint(sec); } catch (e) { leave(false); return; }
+      if (!titled && sec >= TITLE) { titled = true; showTitle(); }
+      raf = requestAnimationFrame(tick);
+    };
+    // Start once the picture and fonts are ready, with a bounded wait.
     const img = hero.querySelector(".hero-art img");
     Promise.race([
       Promise.all([img && img.decode ? img.decode().catch(() => null) : null,
         document.fonts ? Promise.all(["400 1em Cinzel", "400 1em Inter"].map(f => document.fonts.load(f))).catch(() => null) : null]),
       new Promise(r => setTimeout(r, 1200))
-    ]).then(() => { ready = true; });
-    const tick = now => {
-      raf = 0;
+    ]).then(() => {
       if (done) { return; }
-      if (prev) { time += Math.min(50, now - prev) / 1000; }   // a hidden tab waits instead of skipping ahead
-      prev = now;
-      if (start < 0 && ready) { start = time; }
-      const sec = start < 0 ? 0 : time - start;
-      paint(sec);
-      if (!titled && sec >= TITLE) { titled = true; showTitle(); }
-      if (sec >= DUR) { leave(false); return; }
+      startedAt = performance.now();
       raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    });
     const skip = () => leave(true);
     const onScroll = () => { if (window.scrollY > 8) { skip(); } };
     [["wheel", skip], ["touchstart", skip], ["keydown", skip], ["pointerdown", skip], ["scroll", onScroll], ["resize", fit]].forEach(([k, f]) => {
